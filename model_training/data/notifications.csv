@@ -1,6 +1,6 @@
 text,category
 Your OTP for login is 4567. Do not share.,Urgent
-Security Alert: Your account was accessed from a new device.,Urgent
+    .,Urgent
 Your verification code is 8821.,Urgent
 Your password has been successfully reset.,Urgent
 Your meeting with 'Project Team' starts in 10 minutes.,Important
@@ -19,3 +19,34 @@ Your flight confirmation for SFO is attached.,Important
 Invoice #5678 from 'DigitalOcean' is due.,Important
 Login attempt blocked from an unknown location.,Urgent
 Your subscription to 'Pro Plan' is expiring soon.,Important
+text,category
+Your 2FA code is 998-321. It expires in 5 minutes.,Urgent
+Suspicious login detected on your account. Please verify.,Urgent
+Action Required: Your password expires in 24 hours.,Urgent
+Account Locked: Too many failed login attempts.,Urgent
+Fraud Alert: A $500 transaction was just declined.,Urgent
+Your service will be suspended due to non-payment.,Urgent
+Critical System Alert: Server CPU at 98%.,Urgent
+Security Breach: Please change your password immediately.,Urgent
+MFA Code: 123-456,Urgent
+Your account recovery request has been initiated.,Urgent
+Meeting Reminder: 'Quarterly Review' at 3:00 PM.,Important
+Your flight EN-456 is now boarding at Gate B12.,Important
+Package Delivery Update: Your order is out for delivery.,Important
+Your support ticket #4567-B has been resolved.,Important
+Invoice #9876 is now available for download.,Important
+Weekly performance report is ready to view.,Important
+Comment from John: "Can you review this pull request?",Important
+Your application for 'Software Engineer' has been received.,Important
+Policy Update: Please review the new terms of service.,Important
+Your monthly bank statement is ready.,Important
+Summer Sale Ends Friday! Up to 60% off.,Promotional
+You're invited: Webinar on 'The Future of AI'.,Promotional
+Happy Birthday! Here's a 15% off coupon on us.,Promotional
+New arrivals just dropped. Be the first to see them.,Promotional
+We haven't seen you in a while... Come back and save!,Promotional
+Upgrade your plan and get 3 months free.,Promotional
+This weekend only: Buy one, get one free.,Promotional
+Your daily digest of top tech stories.,Promotional
+Don't forget what's in your cart!,Promotional
+Join our loyalty program and get 100 bonus points.,Promotional

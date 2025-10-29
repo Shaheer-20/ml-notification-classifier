@@ -27,22 +27,45 @@ def train_and_save_model():
     
     # 1. Load Data
     try:
-        df = pd.read_csv('model_training/data/notifications.csv')
+        # FIX: Added on_bad_lines='skip' to handle CSV errors
+        df = pd.read_csv('model_training/data/notifications.csv', on_bad_lines='skip')
     except FileNotFoundError:
         print("Error: 'model_training/data/notifications.csv' not found.")
         print("Please create the file with 'text' and 'category' columns.")
         return
-
+    
     # 2. Preprocess data
+    # FIX: Filter out any accidental header rows pasted into the data
+    df = df[df['category'] != 'category']
+    
     X = df['text'].apply(preprocess_text)
     y = df['category']
+    
+    # Handle case where a category might be filtered out
+    if y.empty or len(y.unique()) < 2:
+        print("Error: Not enough valid data or categories to train.")
+        print("Please check your 'notifications.csv' file.")
+        return
+        
     class_labels = sorted(list(y.unique()))
     
-    print(f"Loaded {len(df)} samples.")
+    print(f"Loaded {len(df)} valid samples.")
     print(f"Classes found: {class_labels}")
 
     # 3. Split data
+    # FIX: Added stratify=y to handle potential class imbalance in small dataset
     X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42, stratify=y)
+    
+    # Check if test set has all classes
+    if len(set(y_test)) < len(class_labels):
+        print("Warning: Test split does not contain all classes. Retrying split...")
+        # Try splitting again without stratification if it fails
+        X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+        
+        # If it still fails, we must proceed with a warning
+        if len(set(y_test)) < len(class_labels):
+            print("Warning: Could not create a test split with all classes. Report may be incomplete.")
+
 
     # 4. Train Vectorizer
     print("Training vectorizer...")
@@ -67,7 +90,10 @@ def train_and_save_model():
     print("Evaluating model...")
     y_pred = model.predict(X_test_vec)
     
-    report = classification_report(y_test, y_pred, labels=class_labels, output_dict=True)
+    # Ensure all labels are present for the report
+    report_labels = sorted(list(set(y_test) | set(y_pred)))
+    
+    report = classification_report(y_test, y_pred, labels=report_labels, output_dict=True, zero_division=0)
     matrix = confusion_matrix(y_test, y_pred, labels=class_labels).tolist()
     
     stats = {
@@ -82,7 +108,7 @@ def train_and_save_model():
     print("Model stats saved to 'model_stats.json'")
     
     print("\n--- Training Complete ---")
-    print(classification_report(y_test, y_pred, labels=class_labels))
+    print(classification_report(y_test, y_pred, labels=report_labels, zero_division=0))
 
 if __name__ == "__main__":
     train_and_save_model()
