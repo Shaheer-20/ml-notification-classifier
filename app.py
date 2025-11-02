@@ -8,6 +8,12 @@ from flask_sqlalchemy import SQLAlchemy
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.naive_bayes import MultinomialNB
+import sys
+import os
+
+# Add model_training directory to path to import train_model
+sys.path.append(os.path.join(os.path.dirname(__file__), 'model_training'))
+from train_model import train_and_save_model
 
 # --- 1. APP & DATABASE SETUP ---
 
@@ -29,10 +35,17 @@ class Notification(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     raw_text = db.Column(db.String(500), nullable=False)
     predicted_category = db.Column(db.String(50), nullable=False)
+    corrected_category = db.Column(db.String(50), nullable=True)  # User's correction
+    is_corrected = db.Column(db.Boolean, default=False)  # Whether user corrected this
     timestamp = db.Column(db.DateTime, default=datetime.utcnow)
 
     def __repr__(self):
         return f'<Notification {self.id}: {self.predicted_category}>'
+    
+    @property
+    def display_category(self):
+        """Returns the corrected category if available, otherwise the predicted one."""
+        return self.corrected_category if self.is_corrected else self.predicted_category
 
 # --- 4. PREDICTION & HELPER FUNCTIONS ---
 
@@ -91,7 +104,8 @@ def dashboard():
     return render_template('dashboard_premium.html', 
                            notifications=notifications, 
                            labels=chart_labels, 
-                           data=chart_data)
+                           data=chart_data,
+                           class_labels=class_labels)
 
 @app.route('/predict', methods=['POST'])
 def predict():
@@ -123,6 +137,76 @@ def predict():
     db.session.commit()
     
     return jsonify({'category': prediction})
+
+@app.route('/train', methods=['POST'])
+def train_model():
+    """API endpoint to train the model manually, including corrected examples."""
+    try:
+        # Get all corrected notifications from database
+        corrected_notifications = Notification.query.filter_by(is_corrected=True).all()
+        corrected_data = []
+        
+        if corrected_notifications:
+            corrected_data = [
+                {
+                    'text': notif.raw_text,
+                    'category': notif.corrected_category
+                }
+                for notif in corrected_notifications
+            ]
+            print(f"Including {len(corrected_data)} corrected examples in training...")
+        
+        # Call the training function with corrected data
+        result = train_and_save_model(corrected_data=corrected_data if corrected_data else None)
+        
+        if result['success']:
+            # Reload the model after successful training
+            load_model()
+            corrected_count = len(corrected_data) if corrected_data else 0
+            message = result['message']
+            if corrected_count > 0:
+                message += f" (Including {corrected_count} manual corrections)"
+            
+            return jsonify({
+                'success': True,
+                'message': message,
+                'accuracy': result.get('accuracy', 0),
+                'samples': result.get('samples', 0),
+                'categories': result.get('categories', []),
+                'corrected_count': corrected_count
+            })
+        else:
+            return jsonify({
+                'success': False,
+                'message': result['message']
+            }), 400
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'message': f'Training failed: {str(e)}'
+        }), 500
+
+@app.route('/correct', methods=['POST'])
+def correct_prediction():
+    """API endpoint to correct a prediction."""
+    data = request.get_json()
+    if not data or 'id' not in data or 'correct_category' not in data:
+        return jsonify({'error': 'Missing required fields: id and correct_category'}), 400
+
+    notification = Notification.query.get(data['id'])
+    if not notification:
+        return jsonify({'error': 'Notification not found'}), 404
+
+    notification.corrected_category = data['correct_category']
+    notification.is_corrected = True
+    db.session.commit()
+
+    return jsonify({
+        'success': True,
+        'message': 'Prediction corrected successfully',
+        'id': notification.id,
+        'corrected_category': notification.corrected_category
+    })
 
 @app.route('/stats')
 def stats_page():

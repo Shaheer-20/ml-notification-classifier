@@ -42,9 +42,15 @@
             <i data-lucide="filter" class="w-6 h-6 text-indigo-600 mr-3"></i>
             <h1 class="text-xl font-semibold text-gray-900">Smart Notification Filter</h1>
         </div>
-        <a href="/stats" class="text-sm font-medium text-indigo-600 hover:text-indigo-800">
-            View Stats
-        </a>
+        <div class="flex items-center gap-4">
+            <button id="trainModelBtn" class="flex items-center gap-2 bg-green-600 text-white text-sm font-medium px-4 py-2 rounded-lg hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 transition-colors">
+                <i data-lucide="brain-circuit" class="w-4 h-4"></i>
+                <span>Train Model</span>
+            </button>
+            <a href="/stats" class="text-sm font-medium text-indigo-600 hover:text-indigo-800">
+                View Stats
+            </a>
+        </div>  
     </header>
 
     <!-- ===== MAIN CONTENT ===== -->
@@ -70,6 +76,17 @@
                         </button>
                     </form>
                     <div id="result" class="mt-4 text-center font-medium"></div>
+                    
+                    <!-- Training Status Display -->
+                    <div id="trainingStatus" class="mt-4 hidden">
+                        <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                            <div class="flex items-center gap-2 mb-2">
+                                <i data-lucide="loader" class="w-4 h-4 animate-spin text-blue-600"></i>
+                                <p class="text-sm font-medium text-blue-900">Training in progress...</p>
+                            </div>
+                            <p class="text-xs text-blue-700" id="trainingMessage"></p>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Card 2: Recent List -->
@@ -78,28 +95,33 @@
                     <div class="space-y-4 max-h-96 overflow-y-auto">
                         <!-- Data comes from Flask -->
                         {% for notif in notifications %}
-                        <div class="flex items-start">
+                        <div class="flex items-start {% if notif.is_corrected %}bg-green-50 p-2 rounded{% endif %}">
                             <!-- Icons: Simple, high-quality icons -->
                             <span class="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center 
-                                {% if notif.predicted_category == 'Urgent' %} bg-red-100 text-red-600 
-                                {% elif notif.predicted_category == 'Important' %} bg-blue-100 text-blue-600
-                                {% elif notif.predicted_category == 'Promotional' %} bg-yellow-100 text-yellow-700
+                                {% if notif.display_category == 'Urgent' %} bg-red-100 text-red-600 
+                                {% elif notif.display_category == 'Important' %} bg-blue-100 text-blue-600
+                                {% elif notif.display_category == 'Promotional' %} bg-yellow-100 text-yellow-700
                                 {% else %} bg-gray-100 text-gray-600 
                                 {% endif %}">
                                 
-                                {% if notif.predicted_category == 'Urgent' %}
+                                {% if notif.display_category == 'Urgent' %}
                                 <i data-lucide="alert-triangle" class="w-4 h-4"></i>
-                                {% elif notif.predicted_category == 'Important' %}
+                                {% elif notif.display_category == 'Important' %}
                                 <i data-lucide="info" class="w-4 h-4"></i>
-                                {% elif notif.predicted_category == 'Promotional' %}
+                                {% elif notif.display_category == 'Promotional' %}
                                 <i data-lucide="tag" class="w-4 h-4"></i>
                                 {% else %}
                                 <i data-lucide="message-square" class="w-4 h-4"></i>
                                 {% endif %}
                             </span>
-                            <div class="ml-3">
+                            <div class="ml-3 flex-1">
                                 <!-- Typography: Hierarchy -->
-                                <p class="text-sm font-medium text-gray-900">{{ notif.predicted_category }}</p>
+                                <p class="text-sm font-medium text-gray-900">
+                                    {{ notif.display_category }}
+                                    {% if notif.is_corrected %}
+                                    <span class="text-xs text-green-600 ml-1">✓</span>
+                                    {% endif %}
+                                </p>
                                 <p class="text-sm text-gray-600 truncate" title="{{ notif.raw_text }}">{{ notif.raw_text }}</p>
                             </div>
                         </div>
@@ -128,17 +150,17 @@
                         <table class="min-w-full divide-y divide-gray-200">
                             <thead class="bg-gray-50">
                                 <!-- Typography: Table Headers -->
-                                T<tr>
-                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Category</th>
+                                <tr>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Predicted Category</th>
                                     <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Full Text</th>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Correct Category</th>
                                     <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Timestamp</th>
-                                </span>
                                 </tr>
                             </thead>
                             <!-- Typography: Body Text -->
                             <tbody class="bg-white divide-y divide-gray-200">
                                 {% for notif in notifications %}
-                                <tr>
+                                <tr class="{% if notif.is_corrected %}bg-green-50{% endif %}" id="notif-row-{{ notif.id }}">
                                     <td class="px-6 py-4 whitespace-nowrap">
                                         <!-- Consistency: Status tags -->
                                         <span class="px-2.5 py-0.5 inline-flex text-xs font-medium rounded-full 
@@ -149,8 +171,27 @@
                                             {% endif %}">
                                             {{ notif.predicted_category }}
                                         </span>
+                                        {% if notif.is_corrected %}
+                                        <span class="ml-2 text-xs text-green-600">✓ Corrected</span>
+                                        {% endif %}
                                     </td>
-                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600 truncate max-w-sm" title="{{ notif.raw_text }}">{{ notif.raw_text }}</td>
+                                    <td class="px-6 py-4 text-sm text-gray-600 truncate max-w-sm" title="{{ notif.raw_text }}">{{ notif.raw_text }}</td>
+                                    <td class="px-6 py-4 whitespace-nowrap">
+                                        <div class="flex items-center gap-2">
+                                            <select class="text-xs border border-gray-300 rounded px-2 py-1 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" 
+                                                    id="correct-select-{{ notif.id }}" 
+                                                    data-notif-id="{{ notif.id }}"
+                                                    {% if notif.is_corrected %}data-original-correct="{{ notif.corrected_category }}"{% endif %}>
+                                                <option value="">-- Select --</option>
+                                                {% for label in class_labels %}
+                                                <option value="{{ label }}" {% if notif.is_corrected and notif.corrected_category == label %}selected{% endif %}>{{ label }}</option>
+                                                {% endfor %}
+                                            </select>
+                                            {% if notif.is_corrected %}
+                                            <span class="text-xs text-green-600 font-medium">{{ notif.corrected_category }}</span>
+                                            {% endif %}
+                                        </div>
+                                    </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{{ notif.timestamp.strftime('%Y-%m-%d %H:%M') }}</td>
                                 </tr>
                                 {% endfor %}
@@ -236,6 +277,146 @@
             setTimeout(() => {
                 location.reload();
             }, 1000);
+        });
+
+        // --- Training Button Handler ---
+        document.getElementById('trainModelBtn').addEventListener('click', async function(e) {
+            e.preventDefault();
+            const trainBtn = document.getElementById('trainModelBtn');
+            const trainingStatus = document.getElementById('trainingStatus');
+            const trainingMessage = document.getElementById('trainingMessage');
+            
+            // Disable button and show loading state
+            trainBtn.disabled = true;
+            trainBtn.classList.add('opacity-50', 'cursor-not-allowed');
+            trainBtn.innerHTML = '<i data-lucide="loader" class="w-4 h-4 animate-spin"></i><span>Training...</span>';
+            lucide.createIcons();
+            
+            trainingStatus.classList.remove('hidden');
+            trainingMessage.textContent = 'Loading training data and training model...';
+            
+            try {
+                const response = await fetch('/train', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    // Show success message
+                    trainingStatus.classList.remove('bg-blue-50', 'border-blue-200');
+                    trainingStatus.classList.add('bg-green-50', 'border-green-200');
+                    let messageText = `✓ ${result.message}`;
+                    if (result.corrected_count && result.corrected_count > 0) {
+                        messageText += `<br><span class="text-xs font-normal">Included ${result.corrected_count} manual correction(s) in training</span>`;
+                    }
+                    trainingMessage.innerHTML = `
+                        <div class="text-green-900 font-medium mb-1">${messageText}</div>
+                        <div class="text-xs text-green-700">Model accuracy: ${(result.accuracy * 100).toFixed(2)}% | Samples: ${result.samples}</div>
+                    `;
+                    
+                    // Reload page after 2 seconds to show updated stats
+                    setTimeout(() => {
+                        location.reload();
+                    }, 2000);
+                } else {
+                    // Show error message
+                    trainingStatus.classList.remove('bg-blue-50', 'border-blue-200');
+                    trainingStatus.classList.add('bg-red-50', 'border-red-200');
+                    trainingMessage.innerHTML = `
+                        <div class="text-red-900 font-medium">✗ Training Failed</div>
+                        <div class="text-xs text-red-700 mt-1">${result.message}</div>
+                    `;
+                    
+                    // Re-enable button after error
+                    trainBtn.disabled = false;
+                    trainBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                    trainBtn.innerHTML = '<i data-lucide="brain-circuit" class="w-4 h-4"></i><span>Train Model</span>';
+                    lucide.createIcons();
+                }
+            } catch (error) {
+                // Show error message
+                trainingStatus.classList.remove('bg-blue-50', 'border-blue-200');
+                trainingStatus.classList.add('bg-red-50', 'border-red-200');
+                trainingMessage.innerHTML = `
+                    <div class="text-red-900 font-medium">✗ Training Failed</div>
+                    <div class="text-xs text-red-700 mt-1">Error: ${error.message}</div>
+                `;
+                
+                // Re-enable button after error
+                trainBtn.disabled = false;
+                trainBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                trainBtn.innerHTML = '<i data-lucide="brain-circuit" class="w-4 h-4"></i><span>Train Model</span>';
+                lucide.createIcons();
+            }
+        });
+
+        // --- Correction Handler ---
+        // Handle category correction dropdowns
+        document.querySelectorAll('[id^="correct-select-"]').forEach(select => {
+            select.addEventListener('change', async function() {
+                const notifId = this.getAttribute('data-notif-id');
+                const correctCategory = this.value;
+                
+                if (!correctCategory) {
+                    return; // Don't save empty selection
+                }
+                
+                try {
+                    const response = await fetch('/correct', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            'id': parseInt(notifId),
+                            'correct_category': correctCategory
+                        })
+                    });
+                    
+                    const result = await response.json();
+                    
+                    if (result.success) {
+                        // Update the row to show it's corrected
+                        const row = document.getElementById(`notif-row-${notifId}`);
+                        if (row) {
+                            row.classList.add('bg-green-50');
+                            // Add checkmark if not already present
+                            const categoryCell = row.querySelector('td');
+                            if (!categoryCell.querySelector('.text-green-600')) {
+                                const checkmark = document.createElement('span');
+                                checkmark.className = 'ml-2 text-xs text-green-600';
+                                checkmark.textContent = '✓ Corrected';
+                                categoryCell.appendChild(checkmark);
+                            }
+                            // Show the corrected category next to the dropdown
+                            const correctCell = row.querySelector('td:nth-child(3)');
+                            if (correctCell && !correctCell.querySelector('.text-green-600')) {
+                                const span = document.createElement('span');
+                                span.className = 'text-xs text-green-600 font-medium ml-2';
+                                span.textContent = correctCategory;
+                                correctCell.querySelector('div').appendChild(span);
+                            }
+                        }
+                        
+                        // Show success feedback
+                        const originalBg = this.style.backgroundColor;
+                        this.style.backgroundColor = '#d1fae5';
+                        setTimeout(() => {
+                            this.style.backgroundColor = originalBg;
+                        }, 1000);
+                    } else {
+                        alert('Error correcting prediction: ' + (result.error || result.message));
+                        // Reset dropdown
+                        const original = this.getAttribute('data-original-correct');
+                        this.value = original || '';
+                    }
+                } catch (error) {
+                    alert('Error correcting prediction: ' + error.message);
+                    // Reset dropdown
+                    const original = this.getAttribute('data-original-correct');
+                    this.value = original || '';
+                }
+            });
         });
     </script>
 </body>

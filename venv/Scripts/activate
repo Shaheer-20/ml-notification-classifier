@@ -38,7 +38,7 @@ deactivate () {
 # unset irrelevant variables
 deactivate nondestructive
 
-VIRTUAL_ENV="C:\Users\Mahammad shaheer\Desktop\notification_filter_project\venv"
+VIRTUAL_ENV="C:\Users\Mahammad shaheer\Desktop\ML projects\ml-notification-classifier\venv"
 export VIRTUAL_ENV
 
 _OLD_VIRTUAL_PATH="$PATH"
